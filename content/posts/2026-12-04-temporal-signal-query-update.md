@@ -4,8 +4,9 @@ date: 2026-12-04T00:29:10+09:00
 slug: "2026-12-04-temporal-signal-query-update"
 categories: ["tips"]
 tags: ["Temporal", "Go"]
+aliases: ["/posts/2026-11-27-temporal-signal-or-update/"]
 ---
-Signal で値を送ったあと、反映されたかどうかを Query でポーリングして確かめているなら、それは Update の出番かもしれません。逆に、何でも Update にすると、今度は件数の上限に当たります。公式ドキュメントと Go SDK のコードをもとに、Signal・Query・Update が何を待って返るのか、履歴に何が残るのか、どこで詰まるのかを並べます。
+Signal で値を送ったあと、反映されたかどうかを Query でポーリングして確かめているなら、それは Update の出番かもしれません。逆に、何でも Update にすると、今度は件数の上限に当たります。公式ドキュメントと Temporal 社のブログ、Go SDK のコードをもとに、Signal・Query・Update が何を待って返るのか、履歴に何が残るのか、どこで詰まるのかを並べます。
 
 大まかには、結果やエラー、事前検証が要るなら Update、送りっぱなしでよくて件数が多いなら Signal、読むだけなら Query です。
 
@@ -22,7 +23,7 @@ Signal で値を送ったあと、反映されたかどうかを Query でポー
 | ハンドラ内でできること | 状態変更、Activity など | 読むだけ。Activity などの非同期処理は不可 | 状態変更、Activity、Child Workflow、タイマー、`workflow.Await` |
 | 結果の戻り | なし | あり | あり（エラーも） |
 
-Worker が止まっているときの Update は、呼び出し側が待ち続けることになります。タイムアウト付きの context を渡しておくのが前提です。
+Worker が止まっているときの Update は、呼び出し側が待ち続けることになります。タイムアウト付きの context を渡しておくのが前提です。デプロイ中に Webhook を取りこぼしたくないような入口なら、Worker がいなくても受理される Signal のほうが安全です。
 
 ```mermaid
 flowchart TD
@@ -38,6 +39,8 @@ flowchart TD
 公式の比較表では、Signal を選ぶ理由として「結果や例外が要らない」「Worker の可用性に依存したくない」「1 Workflow が同時に処理する件数を絞りたくない」、Update を選ぶ理由として「完了を追跡したい」「結果や例外が要る」「履歴に入れる前に検証したい」が挙がっています。
 
 利用例を挙げると、承認フローで「承認された」を伝えるだけなら Signal です。ただ「その申請はもう取り下げられています」を画面に返したいなら Update になります。進捗表示は Query で、履歴が増えず、完了後の Workflow にも聞けます。「ある状態になるまで待ってから読む」は、Query のポーリングでも Update でもできます。公式は Update のほうが効率もレイテンシも良いが、履歴にエントリが増える、と書いています。
+
+レイテンシについては、Temporal 社の [Update GA のブログ](https://temporal.io/blog/announcing-a-new-operation-workflow-update)に計測があります。Signal 単体は Update よりレイテンシが低く、結果を受け取りたいときは Signal + Query のポーリングより Update のほうが速い、という内容です。グラフの数値は画像で、私は読めていません。
 
 ## Go でのコード
 
@@ -114,7 +117,49 @@ var prev Language
 err = h.Get(ctx, &prev)
 ```
 
-`WaitForStage` は `WorkflowUpdateStageAccepted` か `WorkflowUpdateStageCompleted` です。Accepted は Validator を通って受理された時点で、Completed はハンドラが終わった時点です。Accepted で返ってきて、あとで `h.Get` で結果を取ることもできるので、長い処理を載せるならこちらが向いていると思います。
+`WaitForStage` は `WorkflowUpdateStageAccepted` か `WorkflowUpdateStageCompleted` です。Accepted は Validator を通って受理された時点で、Completed はハンドラが終わった時点です。Accepted で返ってきて、あとで `h.Get` で結果を取ることもできます。HTTP リクエストを開いたままにせずに済むので、長い処理を載せるならこちらが向いていると思います。
+
+HTTP API から Update を呼ぶなら、Validator のエラーは 4xx、タイムアウトは 5xx に対応させるのが自然だと思います。
+
+### 通しの例：承認を Update で受ける
+
+ここまでのサンプルはハンドラの登録だけなので、登録から終了までを通した形も載せます。承認を Update で受ける Workflow で、これもガイドのサンプルを縮めたものです。
+
+```go
+func ApprovalWorkflow(ctx workflow.Context) (string, error) {
+	var approver string
+	approved := false
+
+	err := workflow.SetUpdateHandlerWithOptions(ctx, "approve",
+		func(ctx workflow.Context, name string) (string, error) {
+			approver, approved = name, true
+			return "approved by " + name, nil
+		},
+		workflow.UpdateHandlerOptions{
+			Validator: func(ctx workflow.Context, name string) error {
+				if name == "" {
+					return fmt.Errorf("approver name is required")
+				}
+				return nil
+			},
+		})
+	if err != nil {
+		return "", err
+	}
+
+	if err := workflow.Await(ctx, func() bool { return approved }); err != nil {
+		return "", err
+	}
+	if err := workflow.Await(ctx, func() bool {
+		return workflow.AllHandlersFinished(ctx)
+	}); err != nil {
+		return "", err
+	}
+	return approver, nil
+}
+```
+
+承認が届くまで `workflow.Await` で待ち、return の前に `AllHandlersFinished` を待っています。後者が要る理由は、あとの「終わる前にハンドラと Signal を片付ける」に書きます。
 
 ## Workflow があるか分からないとき
 
@@ -179,6 +224,8 @@ _ = workflow.SetUpdateHandler(ctx, "SafeUpdateHandler",
 	})
 ```
 
+Signal をチャネルで 1 件ずつ受ける書き方なら、処理が順に進むので、この問題は起きにくくなります。ハンドラの形を選ぶと、排他を自分で書くことになります。
+
 ### 終わる前にハンドラと Signal を片付ける
 
 メイン関数が終了したり Continue-As-New したりしたときにハンドラが実行中だと、そのクライアントには "workflow execution already completed" のエラーが返ります。ガイドは、終了の前に次を置くよう勧めています。
@@ -205,6 +252,10 @@ for {
 
 Continue-As-New は Update ハンドラの中からは使えず、メイン関数から行います。Continue-As-New をまたぐ重複排除には、`workflow.GetCurrentUpdateInfo` で取れる Update ID を使えるとガイドにあります。
 
+### ハンドラのバグで Workflow Task が失敗し続けるとき
+
+受理の前か後かで、呼び出し側に見える結果が変わります。受理前の Update には `FAILED_PRECONDITION` が返ります。受理後の Update は永続化されているので、修正をデプロイしたあとに handle から結果を取れる、とガイドにあります。
+
 ### 起動直後の登録順
 
 ハンドラを登録する前に届いたメッセージは SDK がバッファします。なので、初期化が終わってから `SetUpdateHandler` や `GetSignalChannel` を呼ぶのが安全です。ただし `SetUpdateHandler` を呼んだ時点で、バッファされた Update のハンドラが即座に走るので、種類の違うメッセージ間で順序が入れ替わることがあります。
@@ -214,4 +265,6 @@ Continue-As-New は Update ハンドラの中からは使えず、メイン関�
 - [Temporal Workflow message passing - Signals, Queries, & Updates](https://docs.temporal.io/encyclopedia/application-message-passing)
 - [Workflow message passing - Go SDK](https://docs.temporal.io/develop/go/message-passing)
 - [Sending Signals, Queries, & Updates](https://docs.temporal.io/sending-messages)
+- [Announcing a new operation: Workflow Update](https://temporal.io/blog/announcing-a-new-operation-workflow-update)
+- [Safe and scalable signal handling in Temporal Workflows](https://temporal.io/blog/robust-message-handlers)
 - [System limits（Temporal Cloud）](https://docs.temporal.io/evaluate/cloud/limits)
