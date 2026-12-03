@@ -4,7 +4,6 @@ date: 2026-12-04T00:29:10+09:00
 slug: "2026-12-04-temporal-signal-query-update"
 categories: ["tips"]
 tags: ["Temporal", "Go"]
-aliases: ["/posts/2026-11-27-temporal-signal-or-update/"]
 ---
 Signal で値を送ったあと、反映されたかどうかを Query でポーリングして確かめているなら、それは Update の出番かもしれません。逆に、何でも Update にすると、今度は件数の上限に当たります。公式ドキュメントと Temporal 社のブログ、Go SDK のコードをもとに、Signal・Query・Update が何を待って返るのか、履歴に何が残るのか、どこで詰まるのかを並べます。
 
