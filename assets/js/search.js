@@ -120,7 +120,7 @@
     pick(Math.max(0, held ? shown.findIndex((a) => a.getAttribute("href") === held) : 0));
   };
 
-  const get = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+  const get = (url, init) => fetch(url, init).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
   // 軽い索引が届いたら結果を出し、本文の索引が届くたびに作り直す。本文が届くまでは、書き出しを本文の代わりにする。
   // 途中で読めなかったときは、残りを todo に残して、次に開いたときに続きから読む
   const load = async () => {
@@ -128,7 +128,10 @@
     try {
       if (!posts) {
         say("# 索引を読み込んでいます…");
-        const data = await get(dialog.dataset.index);
+        // 軽い索引は、手元の写しが古くないかを毎回サーバーに確かめる（変わっていなければ中身は送られない）。
+        // 確かめないと、記事を足したり消したりしても、ブラウザのキャッシュが切れるまで前の一覧が出る。
+        // 本文の索引はファイル名に中身のハッシュが入るので、キャッシュのままでよい
+        const data = await get(dialog.dataset.index, { cache: "no-cache" });
         posts = data.posts.map((p) => ({ ...p, body: p.lead, key: { title: norm(p.title), terms: norm([...p.kinds, ...p.tags].join("\n")), body: norm(p.lead) } }));
         todo = [...data.chunks];
       }
