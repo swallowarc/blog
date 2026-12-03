@@ -9,7 +9,7 @@
   <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} | {{ site.Title }}{{ end }}</title>
   <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ if .IsPage }}{{ .Summary | plainify | truncate 120 }}{{ else }}{{ site.Params.description }}{{ end }}{{ end }}">
   {{ partial "og-meta.html" . }}
-  {{ range .AlternativeOutputFormats }}<link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink }}" title="{{ site.Title }}">{{ end }}
+  {{ range .AlternativeOutputFormats }}{{ if eq .Name "rss" }}<link rel="{{ .Rel }}" type="{{ .MediaType.Type }}" href="{{ .Permalink }}" title="{{ site.Title }}">{{ end }}{{ end }}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=M+PLUS+1+Code:wght@400;700&display=swap">
@@ -33,6 +33,8 @@
       {{- /* いま読んでいる記事の題。見出しが画面から消えたら CSS が出す（tmux のペインの題） */}}
       {{ if $isPost }}<div class="bar-here" aria-hidden="true"><span>{{ .Title }}</span></div>{{ end }}
       <div class="bar-status">
+        {{- /* 検索を開くボタン。search.js が動いたときにだけ出す。狭い画面ではバーに収まらないので、下の .search-fab に替わる */}}
+        {{ if site.Home.OutputFormats.Get "json" }}<button class="bar-search search-open" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">/</span>検索</button>{{ end }}
         <button class="bar-keys" type="button" popovertarget="keys" aria-label="キー操作の一覧を開く">?</button>
       </div>
     </div>
@@ -55,11 +57,27 @@
       <div><dt><kbd>Enter</kbd></dt><dd>選んだ行を開く</dd></div>
       <div><dt><kbd>h</kbd><kbd>l</kbd></dt><dd>左 / 右のペインへ移る</dd></div>
       <div><dt><kbd>0</kbd>–<kbd>3</kbd></dt><dd>上のバーの番号のページへ移る</dd></div>
+      <div><dt><kbd>/</kbd></dt><dd>記事を検索する</dd></div>
       <div><dt><kbd>g</kbd><kbd>g</kbd></dt><dd>先頭へ</dd></div>
       <div><dt><kbd>G</kbd></dt><dd>末尾へ</dd></div>
       <div><dt><kbd>?</kbd></dt><dd>この一覧を開く / 閉じる</dd></div>
     </dl>
   </div>
+  {{- /* 検索（vim の / にあたる）。結果は search.js が索引から作る */}}
+  {{ with site.Home.OutputFormats.Get "json" }}
+  <button class="search-fab search-open" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">/</span>検索</button>
+  <dialog id="search" class="search" aria-label="記事の検索" data-index="{{ .RelPermalink }}">
+    <div class="search-head">
+      <label class="search-ps1" for="search-q" aria-hidden="true">/</label>
+      <input id="search-q" type="text" role="combobox" aria-label="検索する語" aria-controls="search-list" aria-expanded="true" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="題・タグ・本文から探す">
+      <span class="search-count" aria-live="polite"></span>
+      <button class="search-close" type="button" aria-label="検索を閉じる">esc</button>
+    </div>
+    <ul id="search-list" class="search-list" role="listbox" aria-label="検索の結果"></ul>
+    <p class="comment search-note" hidden></p>
+  </dialog>
+  {{ with resources.Get "js/search.js" }}<script src="{{ (. | minify | fingerprint).RelPermalink }}" defer></script>{{ end }}
+  {{ end }}
   {{ with resources.Get "js/keys.js" }}<script src="{{ (. | minify | fingerprint).RelPermalink }}" defer></script>{{ end }}
   {{ if .Store.Get "hasMermaid" }}
   {{ with resources.Get "js/zoom.js" }}<script src="{{ (. | minify | fingerprint).RelPermalink }}" defer></script>{{ end }}

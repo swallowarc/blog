@@ -14,6 +14,10 @@ capitalizeListTitles = false
   category = "categories"
   tag = "tags"
 
+# ホームの JSON は検索の索引（layouts/home.json）。本文の索引は、同じテンプレートが月ごとのファイルに分けて出す
+[outputs]
+  home = ["html", "rss", "json"]
+
 [pagination]
   pagerSize = 20
 

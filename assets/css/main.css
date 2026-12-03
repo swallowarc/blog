@@ -226,6 +226,19 @@ html { scroll-padding-top: calc(var(--bar-h) + 16px); }
 /* バーの右端。キー操作の一覧を開くボタン（キーボードのある環境だけ） */
 .bar-status { display: flex; align-items: stretch; margin-left: auto; }
 .bar-keys { display: none; }
+/* 検索を開くボタン。タッチの画面でも出す。バーに収まらない幅では、画面の右下に浮かべたボタンに替える */
+.search-open { align-items: center; gap: 0.5ch; margin: 0; font-family: var(--font-ui); line-height: 1.6; color: var(--muted); cursor: pointer; }
+.search-open span { color: var(--green); }
+.search-open:hover { color: var(--fg); }
+.search-open:focus-visible { outline: none; background: var(--yellow); color: var(--bg); }
+.search-open:focus-visible span { color: inherit; }
+.bar-search { display: none; padding: 0 12px; border: 0; background: none; font-size: inherit; }
+.search-fab { display: flex; position: fixed; z-index: 9; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); padding: 9px 15px; border: 1px solid rgba(var(--cyan-rgb), 0.4); background: rgba(16, 17, 21, 0.9); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 0 24px rgba(var(--cyan-rgb), 0.14); font-size: 13px; color: var(--body); view-transition-name: search-fab; }
+.search-open[hidden] { display: none; }
+@media (min-width: 560px) {
+  .bar-search { display: flex; }
+  .search-fab { display: none; }
+}
 @media (min-width: 640px) and (hover: hover) and (pointer: fine) {
   .bar-keys { display: flex; align-items: center; margin: 0; padding: 0 14px 0 calc(14px + var(--arrow)); border: 0; background: var(--seg); font: inherit; color: var(--muted); cursor: pointer; clip-path: polygon(var(--arrow) 0, 100% 0, 100% 100%, var(--arrow) 100%, 0 50%); }
   .bar-keys:hover { color: var(--fg); }
@@ -242,6 +255,30 @@ html { scroll-padding-top: calc(var(--bar-h) + 16px); }
 .keys dt { flex: 0 0 6.2em; display: flex; align-items: center; gap: 5px; color: var(--muted); }
 .keys dd { margin: 0; }
 kbd { min-width: 1.9em; padding: 1px 6px; border: 1px solid var(--dash); border-bottom-width: 2px; background: var(--chip); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; text-align: center; color: var(--fg); }
+
+/* 検索（fzf の画面）。画面の上寄りに開き、入力の行の下に結果を並べる。結果が多いときは枠の中で送る */
+html:has(.search[open]) { overflow: hidden; }
+.search { --top: max(12px, 9vh); width: min(720px, calc(100vw - 24px)); max-width: none; max-height: min(660px, calc(100vh - var(--top) - 12px)); max-height: min(660px, calc(100dvh - var(--top) - 12px)); margin: var(--top) auto auto; padding: 0; border: 1px solid rgba(var(--cyan-rgb), 0.4); background: rgba(16, 17, 21, 0.96); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 48px rgba(var(--cyan-rgb), 0.16); color: var(--body); font-family: var(--font-ui); overflow: hidden; }
+.search[open] { display: flex; flex-direction: column; }
+.search::backdrop { background: rgba(5, 6, 8, 0.6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.search-head { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px dashed var(--dash); }
+.search-ps1 { font-family: var(--font-mono); font-weight: 700; color: var(--green); text-shadow: 0 0 10px rgba(var(--green-rgb), 0.6); }
+/* 入力の文字は 16px より小さくしない（iOS は小さい入力欄にフォーカスすると画面を拡大する） */
+.search input { flex: 1 1 0; min-width: 0; margin: 0; padding: 13px 0; border: 0; border-radius: 0; background: none; outline: none; font: inherit; font-size: 16px; line-height: 1.6; color: var(--fg); caret-color: var(--green); }
+.search input::placeholder { color: var(--muted); opacity: 0.75; }
+.search-count { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.search-close { margin: 0; padding: 1px 7px; border: 1px solid var(--dash); border-bottom-width: 2px; background: var(--chip); font-family: var(--font-mono); font-size: 12px; line-height: 1.5; color: var(--muted); cursor: pointer; }
+.search-close:hover { color: var(--fg); }
+.search-close:focus-visible { outline: none; background: var(--yellow); border-color: var(--yellow); color: var(--bg); }
+.search-list { flex: 0 1 auto; min-height: 0; list-style: none; margin: 0; padding: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dash) transparent; }
+.search-row { display: block; padding: 10px 16px 12px 13px; border-left: 3px solid transparent; border-bottom: 1px dashed var(--dash); color: var(--body); text-decoration: none; }
+.search-row:hover { color: var(--body); }
+.search-row.on { border-left-color: var(--green); background: linear-gradient(90deg, rgba(var(--green-rgb), 0.13), rgba(var(--green-rgb), 0.03) 55%, transparent); }
+.search-meta { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 12px; line-height: 1.8; color: var(--muted); }
+.search-title { display: block; font-size: 15px; font-weight: 700; line-height: 1.6; color: var(--fg); word-break: auto-phrase; }
+.search-lead { display: block; margin-top: 2px; font-family: var(--font-body); font-size: 13px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.search mark { background: rgba(var(--yellow-rgb), 0.14); color: var(--yellow); }
+.search-note { flex: none; padding: 9px 16px 10px; white-space: pre-line; }
 
 /* キーで選んだ行が、固定したバーの下に隠れないようにする */
 .post-item, .term-list li, .side-list li, .side-terms li, .side-tag, .side-more { scroll-margin: calc(var(--bar-h) + 14px) 0 14px; }

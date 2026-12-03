@@ -2,6 +2,7 @@
 //   j / k   いまいるペインの中で選択を移す（記事の本文では画面を送る）
 //   h / l   左右のペインを移る
 //   0-9     上のバーの番号のページへ
+//   /       検索を開く（中の操作は search.js）
 //   g g / G 先頭 / 末尾へ
 //   ?       キー操作の一覧
 // 選択は実際のフォーカスで表すので、Enter で開く動作はブラウザに任せる。
@@ -10,6 +11,7 @@
   const side = document.querySelector(".side");
   const help = document.getElementById("keys");
   const nav = document.querySelectorAll(".bar nav a");
+  const search = document.querySelector(".search-open");
   if (!main || !side) return;
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -64,6 +66,7 @@
     else if (k === "k") move(-1, e.repeat);
     else if (k === "l") toPane(side);
     else if (k === "h") toPane(main);
+    else if (k === "/" && search) search.click();
     else if (k === "G") scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth() });
     else if (k === "g") {
       if (e.timeStamp - lastG < 600) { scrollTo({ top: 0, behavior: smooth() }); lastG = 0; }

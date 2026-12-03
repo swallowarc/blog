@@ -1,0 +1,20 @@
+{{- /* 検索の索引。読むのは assets/js/search.js。
+       posts  記事を新しい順に並べた軽い索引（題・種類・タグ・書き出し）。検索を開いたときに最初に読む
+       chunks 本文の索引の URL を新しい月から並べたもの。本文は月ごとのファイルに分け、記事の URL から本文（タグを除いた文字列）を引く。
+              ファイル名に中身のハッシュを入れるので、記事が変わらない月はブラウザのキャッシュがそのまま使える */ -}}
+{{- $pages := where site.RegularPages "Section" "posts" -}}
+{{- $posts := slice -}}
+{{- range $pages -}}
+  {{- $kinds := slice }}{{ range .GetTerms "categories" }}{{ $kinds = $kinds | append .LinkTitle }}{{ end -}}
+  {{- $tags := slice }}{{ range .GetTerms "tags" }}{{ $tags = $tags | append .LinkTitle }}{{ end -}}
+  {{- $lead := .Plain | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace | truncate 120 -}}
+  {{- $posts = $posts | append (dict "title" .Title "url" .RelPermalink "date" (.Date.Format "2006-01-02") "kinds" $kinds "tags" $tags "lead" $lead) -}}
+{{- end -}}
+{{- $chunks := slice -}}
+{{- range $pages.GroupByDate "2006-01" -}}
+  {{- $bodies := dict -}}
+  {{- range .Pages }}{{ $bodies = merge $bodies (dict .RelPermalink (.Plain | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace)) }}{{ end -}}
+  {{- $file := resources.FromString (printf "search/%s.json" .Key) ($bodies | jsonify) | fingerprint -}}
+  {{- $chunks = $chunks | append $file.RelPermalink -}}
+{{- end -}}
+{{- dict "posts" $posts "chunks" $chunks | jsonify -}}
