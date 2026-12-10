@@ -1,13 +1,14 @@
 ---
-title: "AI が実装して CI も通った PR を、マージする前に何を確認するか"
+title: "AI が実装して CI も通った PR を、マージする前に何を確認するか（Addy Osmani「Critical thinking when agents do the work」を読む）"
+description: "Addy Osmani の「Critical thinking when agents do the work」を、エージェントが書いたリトライ PR のレビューに当てて読みます。AI に任せたときのクリティカルシンキング（批判的思考）と cognitive surrender、マージ前の確認項目。"
 date: 2026-11-28T21:45:07+09:00
 slug: "2026-11-28-reviewing-agent-pr-before-merge"
 categories: ["tips"]
-tags: ["コーディングエージェント", "cognitive surrender"]
+tags: ["コーディングエージェント", "critical thinking", "cognitive surrender"]
 ---
 「日次バッチにリトライを追加して」とエージェントに頼んだら、実装とテストの入った PR が上がってきました。差分は 200 行ほどで、変数名も自然で、CI は緑。完了報告にも「リトライ処理を追加し、テストがすべて通りました」とあります。
 
-ここで何を見たら、マージしていいと言えるのか。Addy Osmani の [Critical thinking when agents do the work](https://threadnavigator.com/thread/2117512471930167377/) が、この場面にそのまま使えそうだったので、リトライ PR に当てて読んでみます。X の元記事は概要しか取得できなかったので、全文は転載版で読みました。
+ここで何を見たら、マージしていいと言えるのか。Addy Osmani の [Critical thinking when agents do the work](https://threadnavigator.com/thread/2117512471930167377/)（エージェントが仕事をする時代のクリティカルシンキング、批判的思考の話）が、この場面にそのまま使えそうだったので、リトライ PR に当てて読んでみます。X の元記事は概要しか取得できなかったので、全文は転載版で読みました。
 
 ## 同じ依頼でも、人の振る舞いは 3 通りある
 
@@ -108,5 +109,5 @@ Osmani も、間違っても安いことは丸ごと任せてよいと書いて�
 
 ## 出典
 
-- Addy Osmani, [Critical thinking when agents do the work](https://threadnavigator.com/thread/2117512471930167377/)(X 上の原文: <https://x.com/addyosmani/status/2117512471930167377>)
+- Addy Osmani, [Critical thinking when agents do the work](https://threadnavigator.com/thread/2117512471930167377/)(X 上の原文: <https://x.com/addyosmani/article/2117512471930167377>)
 - Steven D. Shaw, Gideon Nave, [Thinking—Fast, Slow, and Artificial: How AI is Reshaping Human Reasoning and the Rise of Cognitive Surrender](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6097646)(SSRN。要旨のみ確認し、本文は読んでいません)
